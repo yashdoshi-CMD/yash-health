@@ -16,7 +16,7 @@ body{margin:0;color:var(--tx);font:16px/1.4 var(--ff);font-variant-numeric:tabul
 .wrap{max-width:520px;margin:0 auto;padding:calc(12px + var(--safe-t)) 16px calc(96px + var(--safe-b))}
 header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin:4px 0 14px}
 .date{font-size:13px;color:var(--mu);letter-spacing:.02em}h1{font-size:28px;line-height:1.1;margin:2px 0 0;font-weight:700}
-.chip{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:999px;background:var(--c2);color:var(--mu);font-size:13px;border:0;white-space:nowrap}
+.chip{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:999px;background:var(--c2);color:var(--mu);font-size:13px;border:0;white-space:nowrap;flex:none}
 .dot{width:7px;height:7px;border-radius:50%;background:var(--g)}
 .card{background:linear-gradient(180deg,var(--c2),var(--c1));border:1px solid var(--ln);border-radius:22px;padding:16px;margin:0 0 12px}
 .ttl{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:10px}.ttl h2{font-size:17px;margin:0;font-weight:650}.ttl span{font-size:13px;color:var(--mu)}
@@ -199,7 +199,7 @@ function loadForm() { F = JSON.parse(JSON.stringify(M[cur] || {})); if (!F.ses) 
 function renderTrain() {
   var rec = recovery(cur), ses = SES[F.ses] ? F.ses : plan(cur), ex = exFor(ses, cur), low = cur === TODAY && rec && rec.zone === 'r', h = '';
   h += '<div class="day"><button type="button" data-day="-1" aria-label="Previous day">&lsaquo;</button><b>' + esc(cur === TODAY ? 'Today' : nice(cur)) + '</b><button type="button" data-day="1" aria-label="Next day" ' + (cur >= TODAY ? 'disabled' : '') + '>&rsaquo;</button></div>';
-  h += '<div class="seg">' + ['back', 'push', 'legs', 'rest', 'other'].map(function (k) { return '<button type="button" data-ses="' + k + '" aria-pressed="' + (k === ses) + '">' + { back: 'Back', push: 'Push', legs: 'Legs', rest: 'Rest', other: 'Other' }[k] + '</button>'; }).join('') + '</div>';
+  h += '<div class="seg">' + ['back', 'push', 'legs', 'rest', 'other'].map(function (k) { return '<button type="button" data-ses="' + k + '" aria-pressed="' + (k === ses) + '">' + { back: 'Back', push: 'Chest', legs: 'Legs', rest: 'Rest', other: 'Other' }[k] + '</button>'; }).join('') + '</div>';
   if (low) h += '<div class="card" style="border-color:var(--r)"><b style="color:var(--r)">Low recovery.</b> <span class="sub">Same weights, one set fewer on each exercise today.</span></div>';
   ex.forEach(function (e) { var t = target(e, cur), cs = Array.isArray(F.ex[e.k]) ? F.ex[e.k] : [], n = low ? Math.max(1, e.s - 1) : e.s, rows = '';
     for (var i = 0; i < Math.max(n, cs.length); i++) { var s = cs[i] || {}, on = !!s.ok;
