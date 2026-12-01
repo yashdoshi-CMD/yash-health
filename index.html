@@ -24,9 +24,9 @@ header{display:flex;justify-content:space-between;align-items:flex-start;gap:12p
 .dial{background:linear-gradient(180deg,var(--c2),var(--c1));border:1px solid var(--ln);border-radius:22px;padding:12px 6px 10px;text-align:center;color:var(--tx);font:inherit}
 .dial svg{width:88px;height:88px;display:block;margin:0 auto}.dial .n{font-size:22px;font-weight:700}.dial .l{font-size:12px;color:var(--mu);margin-top:2px}
 .state{font-size:14px;margin:-2px 0 12px;color:var(--mu)}.state b{color:var(--tx)}
-.coach{border-left:3px solid var(--g);white-space:pre-line;font-size:15px}
+.coach{border-left:3px solid var(--g);font-size:15px}.coach p{margin:0}.coach p+p{margin-top:8px}
 .ex{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--ln)}.ex:first-of-type{border-top:0}
-.ex .t{font-size:13px;color:var(--mu)}.tgt{font-weight:650;white-space:nowrap}
+.ex>div:first-child{flex:1;min-width:0}.ex .t{font-size:13px;color:var(--mu)}.tgt{flex:none;max-width:48%;text-align:right;font-weight:650;white-space:nowrap}
 .btn{display:flex;align-items:center;justify-content:center;width:100%;height:50px;border:0;border-radius:16px;background:var(--tx);color:#000;font:650 16px var(--ff);margin-top:12px}
 .btn.ghost{background:var(--c2);color:var(--tx);border:1px solid var(--ln)}
 .rings{display:grid;grid-template-columns:120px 1fr;gap:16px;align-items:center}.rings svg{width:120px;height:120px}
@@ -156,6 +156,33 @@ function checks(d) { var r = [], m = M[d] || {}, p = plan(d), k = a(d, 'kcal_in'
   c(st != null && st >= stepsT(d), 'Steps ' + fmt(st)); c(wa != null && wa >= T.w - 0.25, 'Water ' + (wa != null ? fmt(wa, 1) + ' L' : '\u2013'));
   c(sl != null && sl >= 420, 'Sleep ' + (sl != null ? fmt(sl / 60, 1) + ' h' : '\u2013')); c(!(m.sweets > 0), m.sweets > 0 ? m.sweets + ' extra sweet' : 'Sweets OK'); c(!!m.crea, m.crea ? 'Creatine' : 'No creatine');
   if (p !== 'rest') c(m.st === 'done', 'Workout ' + (m.st || 'not logged')); return r; }
+// ---------- coach: plain rules computed on the phone (no AI, no cost) ----------
+var w1d = function (w) { return fmt(w, w % 1 ? 1 : 0); };
+function lastTxt(l) { if (!l) return ''; var ws = l.s.map(function (p) { return +p.w; }), same = ws.every(function (w) { return w === ws[0]; });
+  return same ? w1d(ws[0]) + ' kg \u00d7 ' + l.s.map(function (p) { return p.r; }).join(', ') : l.s.map(function (p) { return w1d(+p.w) + '\u00d7' + p.r; }).join(', '); }
+function consistent(end) { var c = 0; for (var i = 0; i < 7; i++) { var k = a(add(end, -i), 'kcal_in'); if (k != null && k >= T.kLo && k <= T.kHi) c++; } return c >= 5; }
+function verdict(d) { var w0 = avg(d, 7, weight), w1 = avg(add(d, -7), 7, weight), w2 = avg(add(d, -14), 7, weight);
+  if (!w0 || !w1 || w0.c < 3 || w1.c < 3) return 'Weekly check: weigh in at least 3 mornings a week so the app can read your trend.';
+  var l1 = w1.a - w0.a, l2 = w2 && w2.c >= 3 ? w2.a - w1.a : null, t = 'This week ' + fmt(w0.a, 1) + ' kg on average, ' + (l1 >= 0 ? 'down ' : 'up ') + fmt(Math.abs(l1), 1) + ' kg. ';
+  if (l1 > 1.1 && l2 != null && l2 > 1.1) return t + 'Too fast two weeks running: add 150\u2013200 kcal a day.';
+  if (l1 >= 0.4) return t + 'On track, change nothing.';
+  if (l2 != null && l2 < 0.4 && consistent(d) && consistent(add(d, -7))) return t + 'Slow two weeks running: add 2,000 steps a day. Still slow two weeks later? Cut 150\u2013200 kcal, never below 2,000.';
+  return t + 'Tighten logging before changing the plan.'; }
+function focus(d) { var y = add(d, -1), m = M[y] || {}, k = a(y, 'kcal_in'), pr = a(y, 'protein_g'), st = a(y, 'steps'), wa = a(y, 'water_l'), fx = [], L;
+  if (k == null && pr == null) fx.push('No food reached the app yesterday. Log every meal in MyFitnessPal.');
+  else { if (pr != null && pr < T.p - 5) fx.push('Protein ' + fmt(pr) + ' g yesterday. Find ' + fmt(T.p - pr) + ' g more today: a protein scoop, plus dal, soya or tofu at dinner.');
+    if (k != null && k > (m.treat ? 2700 : T.kHi)) fx.push('Calories ' + fmt(k) + ' yesterday, ' + fmt(k - T.k) + ' over. Keep sweets to the one slot today.');
+    else if (k != null && k < T.kLo) fx.push('Only ' + fmt(k) + ' kcal logged yesterday. Eat to ' + fmt(T.k) + ' so you keep your muscle.'); }
+  if (m.sweets > 0) fx.push(m.sweets + ' extra sweet' + (m.sweets > 1 ? 's' : '') + ' yesterday. One sweet slot only today.');
+  if (plan(y) !== 'rest' && !m.st) fx.push('Yesterday\u2019s workout wasn\u2019t logged. Tick each set in Train so the app can set your weights.');
+  if (st != null && st < stepsT(y)) fx.push('Steps ' + fmt(st) + ' yesterday. A 20-minute walk after dinner adds about 2,000.');
+  if (wa != null && wa < T.w - 0.25) fx.push('Water ' + fmt(wa, 1) + ' L yesterday. Get to 4 L today.');
+  L = fx.slice(0, 2); if (!L.length && checks(y)) L.push('Yesterday was on target. Same again today.');
+  if (SCAN.indexOf(d) >= 0) L.push('InBody today, before the gym: after the toilet, before food or water.');
+  else if (SCAN.indexOf(add(d, 1)) >= 0) L.push('InBody tomorrow morning, before food or water.');
+  if (d === '2027-01-11') L.push('Easy week starts: same weights, a third fewer sets.');
+  if (pd(d).getDay() === 0) L.push(verdict(d));
+  return L; }
 // ---------- drawing ----------
 function arc(cx, r, pct, col, sw) { var c = 2 * Math.PI * r, v = clamp(pct || 0, 0, 1);
   return '<circle cx="' + cx + '" cy="' + cx + '" r="' + r + '" fill="none" stroke="' + col + '" stroke-opacity=".18" stroke-width="' + sw + '"/>' + (v > 0 ? '<circle cx="' + cx + '" cy="' + cx + '" r="' + r + '" fill="none" stroke="' + col + '" stroke-width="' + sw + '" stroke-linecap="round" stroke-dasharray="' + (c * v).toFixed(1) + ' ' + c.toFixed(1) + '" transform="rotate(-90 ' + cx + ' ' + cx + ')"/>' : ''); }
@@ -173,12 +200,10 @@ function renderToday() {
     + dial('str', stv != null ? stv / 21 : 0, 'var(--st)', stv != null ? fmt(stv, 1) : '\u2013', 'Strain')
     + dial('slp', slm != null ? slm / T.sl : 0, 'var(--sl)', slm != null ? Math.min(100, Math.round(slm / T.sl * 100)) + '%' : '\u2013', 'Sleep') + '</div>';
   h += '<div class="state">' + (rec ? '<b style="color:' + zc(rec.zone) + '">' + (rec.zone === 'g' ? 'Primed.' : rec.zone === 'y' ? 'Steady.' : 'Run down.') + '</b> ' + (rec.zone === 'g' ? 'Go after your targets today.' : rec.zone === 'y' ? 'Train as planned, skip extras.' : 'Same weights, one set fewer, sleep early.') + (rec.learning ? ' Still learning your baseline.' : '') : 'Wear your ring to bed and your recovery score appears here.') + '</div>';
-  var note = C[d]; if (!note) { var ch = checks(y), miss = ch ? ch.filter(function (x) { return !x.ok; }).map(function (x) { return x.t; }) : [];
-    note = (ch ? 'Yesterday ' + (ch.length - miss.length) + '/' + ch.length + (miss.length ? '. Missed: ' + miss.slice(0, 3).join(', ') : '. Clean sweep.') : 'Your morning note lands here at 6:45.') + '\nToday: ' + SES[p] + ', ' + fmt(stepsT(d)) + ' steps, ' + T.p + ' g protein.' + (SCAN.indexOf(d) >= 0 ? '\nInBody before the gym: after the toilet, before food or water.' : ''); }
-  h += '<div class="card coach" style="border-left-color:' + (rec ? zc(rec.zone) : 'var(--st)') + '">' + esc(note) + '</div>';
+  var fo = focus(d); if (fo.length) h += '<div class="card coach" style="border-left-color:' + (rec ? zc(rec.zone) : 'var(--st)') + '">' + fo.map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('') + '</div>';
   if (ex.length) { var sets = ex.reduce(function (s, e) { return s + e.s; }, 0), lowered = rec && rec.zone === 'r';
     h += '<div class="card"><div class="ttl"><h2>' + esc(SES[p]) + '</h2><span>' + ex.length + ' exercises \u00b7 ~' + Math.round(sets * 2.4 / 5) * 5 + ' min</span></div>';
-    ex.slice(0, 4).forEach(function (e) { var t = target(e, d); h += '<div class="ex"><div>' + esc(e.n) + '<div class="t">' + (lowered ? e.s - 1 : e.s) + ' sets' + (t.up ? ' \u00b7 level up' : '') + '</div></div><div class="tgt">' + esc(t.w ? t.txt : 'Find your weight') + '</div></div>'; });
+    ex.slice(0, 4).forEach(function (e) { var t = target(e, d); h += '<div class="ex"><div>' + esc(e.n) + '<div class="t">' + (lowered ? e.s - 1 : e.s) + ' sets' + (t.up ? ' \u00b7 level up' : '') + (t.l ? ' \u00b7 last ' + esc(lastTxt(t.l)) : '') + '</div></div><div class="tgt">' + esc(t.w ? t.txt : 'Find your weight') + '</div></div>'; });
     if (ex.length > 4) h += '<div class="sub">+' + (ex.length - 4) + ' more</div>';
     h += '<button class="btn" type="button" data-go="train">' + (M[d] && M[d].st === 'done' ? 'Workout done \u2713 Review' : 'Start workout') + '</button></div>'; }
   else h += '<div class="card"><div class="ttl"><h2>Rest day</h2></div><div class="sub">Walk your steps. Easy cycling or a swim is a bonus, not a must.</div></div>';
